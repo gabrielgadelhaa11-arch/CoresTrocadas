@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
-using HarmonyLib;
+using UnityEngine;
 
 namespace CoresTrocadas
 {
-    [BepInPlugin("com.corestrocadas.mod", "Cores Trocadas", "1.0.1")]
+    [BepInPlugin("com.corestrocadas.mod", "Cores Trocadas", "1.1.0")]
     public class Plugin : BasePlugin
     {
         internal static BepInEx.Logging.ManualLogSource L;
@@ -18,51 +17,43 @@ namespace CoresTrocadas
         public override void Load()
         {
             L = Log;
-            new Harmony("com.corestrocadas.mod").PatchAll();
-            Log.LogInfo("Cores Trocadas carregado");
+            AddComponent<VigiaReuniao>();
+            Log.LogInfo("Cores Trocadas carregado (sem gancho nativo)");
         }
     }
 
-    // A cada reunião (só o host executa), embaralha as cores dos jogadores.
-    // As cores ficam assim depois da reunião, até a próxima.
-    [HarmonyPatch]
-    public static class TrocarCoresNaReuniao
+    // Olha todo frame se existe uma reunião. Quando uma começa (e você é o host),
+    // embaralha as cores uma vez. As cores ficam até a próxima reunião.
+    public class VigiaReuniao : MonoBehaviour
     {
-        private static readonly Random Rng = new Random();
+        public VigiaReuniao(IntPtr ptr) : base(ptr) { }
 
-        // Procura a classe da reunião pelo nome (sem depender dela na compilação)
-        private static MethodBase Achar()
+        private static readonly System.Random Rng = new System.Random();
+        private bool emReuniao = false;
+
+        public void Update()
         {
-            string[] nomes = { "MeetingHud", "MeetingHUD", "MeetingScreen" };
-            foreach (var nome in nomes)
+            try
             {
-                var t = AccessTools.TypeByName(nome);
-                if (t == null) continue;
-                var m = AccessTools.Method(t, "Start");
-                if (m != null)
+                bool temReuniao = MeetingHud.Instance != null;
+
+                if (temReuniao && !emReuniao)
                 {
-                    Plugin.Info("Patch aplicado em " + t.FullName + ".Start");
-                    return m;
+                    emReuniao = true;
+                    TrocarCores();
+                }
+                else if (!temReuniao && emReuniao)
+                {
+                    emReuniao = false;
                 }
             }
-            Plugin.Aviso("Classe da reunião não encontrada: mod desativado");
-            return null;
+            catch (Exception e)
+            {
+                Plugin.Aviso("Erro no vigia: " + e.Message);
+            }
         }
 
-        [HarmonyPrepare]
-        public static bool Prepare()
-        {
-            return Achar() != null;
-        }
-
-        [HarmonyTargetMethod]
-        public static MethodBase TargetMethod()
-        {
-            return Achar();
-        }
-
-        [HarmonyPostfix]
-        public static void Postfix()
+        private static void TrocarCores()
         {
             try
             {
@@ -104,10 +95,12 @@ namespace CoresTrocadas
 
                 // notificação que todos veem
                 PlayerControl.LocalPlayer.RpcSendChat("Mod: Cores Trocadas");
+
+                Plugin.Info("Cores trocadas para " + jogadores.Count + " jogadores");
             }
             catch (Exception e)
             {
-                Plugin.Aviso("Erro: " + e);
+                Plugin.Aviso("Erro ao trocar cores: " + e);
             }
         }
     }
