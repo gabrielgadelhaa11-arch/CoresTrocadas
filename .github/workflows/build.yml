@@ -13,8 +13,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 6.0.x
+      - name: Restore
+        run: dotnet restore CoresTrocadas.csproj
+      - name: Diagnóstico do pacote do jogo
+        run: |
+          echo "== versões restauradas =="
+          ls ~/.nuget/packages/amongus.gamelibs.steam/ || true
+          echo "== arquivos =="
+          find ~/.nuget/packages/amongus.gamelibs.steam/ -type f | head -50 || true
       - name: Build
-        run: dotnet build CoresTrocadas.csproj -c Release
+        run: dotnet build CoresTrocadas.csproj -c Release --no-restore
       - uses: actions/upload-artifact@v4
         with:
           name: CoresTrocadas
