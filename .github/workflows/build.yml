@@ -17,10 +17,11 @@ jobs:
         run: dotnet restore CoresTrocadas.csproj
       - name: Diagnóstico do pacote do jogo
         run: |
-          echo "== versões restauradas =="
-          ls ~/.nuget/packages/amongus.gamelibs.steam/ || true
-          echo "== arquivos =="
-          find ~/.nuget/packages/amongus.gamelibs.steam/ -type f | head -50 || true
+          D=~/.nuget/packages/amongus.gamelibs.steam/2026.9.29/build
+          echo "== Il2Cpp e targets =="
+          ls $D | grep -i -E "il2cpp|\.targets|\.props" || echo "(nenhum)"
+          echo "== tem Il2Cppmscorlib? =="
+          ls $D/Il2Cppmscorlib.dll || echo "NAO TEM"
       - name: Build
         run: dotnet build CoresTrocadas.csproj -c Release --no-restore
       - uses: actions/upload-artifact@v4
